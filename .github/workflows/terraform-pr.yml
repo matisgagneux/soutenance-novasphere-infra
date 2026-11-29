@@ -1,0 +1,81 @@
+name: Terraform PR
+
+on:
+  pull_request:
+    branches: [main]
+
+# Droits minimum du jeton GitHub. Jamais de pull_request_target :
+# il donnerait les secrets à du code pas encore relu.
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  TF_IN_AUTOMATION: "true"
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.14.8"
+      - run: terraform fmt -check -recursive
+
+  plan:
+    needs: fmt
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - env: dev
+            secret: APP_SECRET_DEV
+          - env: prod
+            secret: APP_SECRET_PROD
+    defaults:
+      run:
+        working-directory: envs/${{ matrix.env }}
+    env:
+      TF_VAR_app_secret: ${{ secrets[matrix.secret] }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Learner Lab : identifiants de session (OIDC impossible, voir ci_oidc_compte_classique.tf.exemple)
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.14.8"
+          terraform_wrapper: false
+
+      # Les valeurs de l'environnement viennent du seul modèle versionné
+      - run: cp terraform.tfvars.example terraform.tfvars
+
+      - run: terraform init -input=false
+      - run: terraform validate -no-color
+      - run: terraform plan -input=false -no-color -lock-timeout=120s | tee plan.txt
+
+      - name: Poster le plan dans la PR
+        uses: actions/github-script@v7
+        env:
+          ENV_NAME: ${{ matrix.env }}
+        with:
+          script: |
+            const fs = require('fs');
+            const env = process.env.ENV_NAME;
+            const plan = fs.readFileSync(`envs/${env}/plan.txt`, 'utf8');
+            const resume = (plan.match(/^(Plan: .*|No changes\..*)$/m) || ['voir le détail'])[0];
+            const body = `### Plan \`${env}\` : ${resume}\n\n<details><summary>Plan complet</summary>\n\n\`\`\`\n${plan.slice(-60000)}\n\`\`\`\n</details>`;
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body
+            });
