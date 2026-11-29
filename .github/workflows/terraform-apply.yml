@@ -1,0 +1,122 @@
+name: Terraform Apply
+
+on:
+  push:
+    branches: [main]
+  # Lancement à la main : apply (dev puis prod) ou détection de dérive
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "apply ou drift"
+        type: choice
+        options: [apply, drift]
+        default: apply
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: "true"
+
+# Jamais deux déploiements en même temps (en plus du verrou S3)
+concurrency:
+  group: terraform-apply
+  cancel-in-progress: false
+
+jobs:
+  apply-dev:
+    if: github.event_name == 'push' || inputs.action == 'apply'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: envs/dev
+    env:
+      TF_VAR_app_secret: ${{ secrets.APP_SECRET_DEV }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.14.8"
+          terraform_wrapper: false
+      - run: cp terraform.tfvars.example terraform.tfvars
+      - run: terraform init -input=false
+      - run: terraform plan -input=false -no-color -lock-timeout=300s -out=tfplan
+      # On applique le plan enregistré, pas un nouveau plan
+      - run: terraform apply -input=false -no-color tfplan
+      - run: echo "dev -> $(terraform output -raw alb_dns_name)"
+
+  apply-prod:
+    needs: apply-dev
+    runs-on: ubuntu-latest
+    # Environnement protégé : le job attend l'approbation d'un relecteur
+    environment: prod
+    defaults:
+      run:
+        working-directory: envs/prod
+    env:
+      TF_VAR_app_secret: ${{ secrets.APP_SECRET_PROD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.14.8"
+          terraform_wrapper: false
+      - run: cp terraform.tfvars.example terraform.tfvars
+      - run: terraform init -input=false
+      - run: terraform plan -input=false -no-color -lock-timeout=300s -out=tfplan
+      - run: terraform apply -input=false -no-color tfplan
+      - run: echo "prod -> $(terraform output -raw alb_dns_name)"
+
+  # Dérive : le réel ne correspond plus au code (modif faite à la main dans la console)
+  drift:
+    if: inputs.action == 'drift'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - env: dev
+            secret: APP_SECRET_DEV
+          - env: prod
+            secret: APP_SECRET_PROD
+    defaults:
+      run:
+        working-directory: envs/${{ matrix.env }}
+    env:
+      TF_VAR_app_secret: ${{ secrets[matrix.secret] }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.14.8"
+          terraform_wrapper: false
+      - run: cp terraform.tfvars.example terraform.tfvars
+      - run: terraform init -input=false
+      # -detailed-exitcode : 0 = conforme, 1 = erreur, 2 = dérive
+      - name: Détection de dérive
+        run: |
+          set +e
+          terraform plan -input=false -no-color -lock-timeout=120s -detailed-exitcode
+          code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::error::Dérive détectée sur ${{ matrix.env }} : le réel ne correspond plus au code"
+          fi
+          exit "$code"
