@@ -19,7 +19,7 @@ locals {
 
 module "web" {
   #checkov:skip=CKV_TF_1:le cahier impose un appel par tag (ref=vX.Y.Z), jamais déplacé après publication
-  source = "git::https://github.com/matisgagneux/terraform-aws-webstack.git?ref=v1.1.0"
+  source = "git::https://github.com/matisgagneux/terraform-aws-webstack.git?ref=v1.2.0"
 
   # le secret doit exister avant que les instances le lisent
   depends_on = [aws_ssm_parameter.app_secret]
@@ -31,4 +31,5 @@ module "web" {
   ami_id                = data.aws_ami.al2023.id
   instance_type         = var.instance_type
   instance_profile_name = local.instance_profile_name
+  status_message        = var.status_message
 }
