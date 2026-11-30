@@ -43,3 +43,9 @@ variable "app_secret_version" {
   type        = number
   default     = 1
 }
+
+variable "status_message" {
+  description = "Message de statut affiché sur la page"
+  type        = string
+  default     = "Tous les services sont opérationnels"
+}

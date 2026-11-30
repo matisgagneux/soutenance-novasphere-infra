@@ -2,5 +2,6 @@
 environment   = "prod"
 owner         = "matisgagneux"
 instance_type = "t3.micro"
+status_message = "Tous les services sont opérationnels"
 # Le secret ne va jamais dans ce fichier. Il passe par une variable d'environnement :
 #   export TF_VAR_app_secret="$(openssl rand -hex 16)"
