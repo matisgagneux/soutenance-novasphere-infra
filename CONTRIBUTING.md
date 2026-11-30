@@ -1,6 +1,4 @@
-# Règles de travail
 
-Projet mené par un seul membre (voir `CADRAGE.md`). Les règles d'équipe de la séance 1 sont gardées, adaptées à ce cas.
 
 ## Branches et pull requests
 
