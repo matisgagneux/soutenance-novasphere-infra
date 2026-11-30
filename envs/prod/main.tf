@@ -18,7 +18,8 @@ locals {
 }
 
 module "web" {
-  source = "git::https://github.com/matisgagneux/terraform-aws-webstack.git?ref=v1.0.1"
+  #checkov:skip=CKV_TF_1:le cahier impose un appel par tag (ref=vX.Y.Z), jamais déplacé après publication
+  source = "git::https://github.com/matisgagneux/terraform-aws-webstack.git?ref=v1.1.0"
 
   # le secret doit exister avant que les instances le lisent
   depends_on = [aws_ssm_parameter.app_secret]
