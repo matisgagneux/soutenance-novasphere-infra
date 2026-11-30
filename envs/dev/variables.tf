@@ -26,7 +26,7 @@ variable "aws_region" {
 }
 
 variable "instance_type" {
-  description = "TType d'instance EC2"
+  description = "Type d'instance EC2"
   type        = string
   default     = "t3.micro"
 }
