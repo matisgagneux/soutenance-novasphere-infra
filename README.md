@@ -163,3 +163,4 @@ Le déploiement de référence reste celui de la CI.
 | `Access denied when attempting to assume role ... AWSServiceRoleForAutoScaling` au premier apply | Rôle de service créé à la première utilisation, pas encore actif | Attendre une minute, relancer l'apply (l'ASG `tainted` est recréé) |
 | `doesn't comply with restrictions` sur une description de SG | L'API AWS refuse les apostrophes et les accents | Corrigé dans le module `v1.0.1` |
 | La CI échoue sur `ExpiredToken` | Identifiants du lab expirés | Start Lab, puis `./scripts/ci-secrets.sh` |
+| `not authorized to perform: autoscaling:StartInstanceRefresh` | L instance refresh est interdit par le Learner Lab | Corrigé dans le module `v1.2.1` : nouvel ASG en create_before_destroy |
