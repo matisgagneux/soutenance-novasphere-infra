@@ -49,7 +49,7 @@ Chaque environnement a son VPC, son ALB, son ASG, son secret et son state. Les d
 | AMI | Amazon Linux 2023, la plus récente, via `data "aws_ami"` | CLI AWS et agent SSM inclus ; pas d'ID codé en dur |
 | Métadonnées | IMDSv2 obligatoire, `hop_limit = 1` | Bloque le vol des identifiants de l'instance par SSRF |
 | Disponibilité | ASG min 2 sur 2 zones, `health_check_type = "ELB"` | Une instance dont nginx ne répond plus est remplacée, pas seulement une machine éteinte |
-| Mises à jour | `instance_refresh` en Rolling, 50 % sains minimum | Un nouveau Launch Template remplace les instances sans coupure |
+| Mises à jour | Nouvel ASG à chaque version du Launch Template (`create_before_destroy`, `min_elb_capacity`) | Les nouvelles instances doivent être saines derrière l ALB avant la destruction de l ancien ASG : aucune coupure. L instance refresh est interdit par le Learner Lab (SCP) |
 | Secret | `aws_ssm_parameter` SecureString, `value_wo` et variable `ephemeral` | La valeur n'est ni dans le code, ni dans le plan, ni dans le state |
 | Page | Environnement, ID d'instance, « secret chargé : oui » + empreinte de 8 caractères | Prouve la lecture du secret et la répartition de charge sans rien divulguer |
 | Valeurs par env | La CI recopie `terraform.tfvars.example` | Une seule source de vérité pour les valeurs non secrètes |
@@ -70,6 +70,7 @@ Chaque environnement a son VPC, son ALB, son ASG, son secret et son state. Les d
 | Bucket du state créé par Terraform | `aws_s3_bucket` refusé dans le lab ; script CLI `scripts/create-state-bucket.sh` |
 | HTTPS | Pas de domaine dans le lab |
 | Dérive planifiée chaque nuit | Échecs systématiques avec des identifiants expirés |
+| Instance refresh de l ASG | `autoscaling:StartInstanceRefresh` refusé par la politique du Learner Lab |
 
 ## L'extension choisie : tests de module
 
