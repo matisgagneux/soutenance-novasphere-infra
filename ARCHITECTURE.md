@@ -1,3 +1,11 @@
+Matis : Infrastructure Terraform : architecture : https://github.com/matisgagneux/soutenance-novasphere-infra / https://github.com/matisgagneux/terraform-aws-webstack
+Homai : Configuration et secret :  https://github.com/ordonezhomai/terraform-aws-novasphere-web / https://github.com/ordonezhomai/novasphere-infra
+Moadh : Chaîne CI/CD : https://github.com/Mdh931/terraform-aws-webstack-moadh / https://github.com/Mdh931/novasphere-moadh
+Victor : Sécurité et livrables : https://github.com/matisgagneux/soutenance-novasphere-infra / https://github.com/matisgagneux/terraform-aws-webstack
+
+
+
+
 # Architecture
 
 ## Schéma
